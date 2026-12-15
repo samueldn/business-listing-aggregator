@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="description" content="Multi-source small business acquisition aggregator with industry valuation multiple benchmarking and SBA 7(a) DSCR underwriting." />
+  <title>DealDesk — Small Business Acquisition Aggregator</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%231b365d'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Georgia,serif' font-size='16' font-weight='600'%3EDD%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Optional AES-256-GCM Passphrase Gate (only shown when deals.enc.json is deployed) -->
+  <div id="unlock-overlay" class="unlock-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="unlock-title">
+    <div class="unlock-card">
+      <p class="unlock-eyebrow">Encrypted Deal Desk</p>
+      <h2 id="unlock-title">Enter Passphrase to Decrypt Listings</h2>
+      <p class="unlock-desc">This deployment encrypts the deal feed with AES-256-GCM in your browser. Your passphrase never leaves this device.</p>
+      <form id="unlock-form" class="unlock-form">
+        <input id="unlock-input" type="password" placeholder="Passphrase" autocomplete="current-password" required />
+        <button type="submit" class="btn-primary">Unlock Deal Desk</button>
+      </form>
+      <p id="unlock-error" class="unlock-error hidden"></p>
+    </div>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">DD</div>
+        <div>
+          <h1 class="brand-title">DealDesk</h1>
+          <p class="brand-sub">Small Business Acquisition Aggregator &amp; Underwriting Engine</p>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Primary Views">
+        <button class="nav-tab active" data-view="explorer" id="tab-explorer">Deals Explorer</button>
+        <button class="nav-tab" data-view="drops" id="tab-drops">Price Cuts <span class="tab-count" id="nav-drops-count">0</span></button>
+        <button class="nav-tab" data-view="benchmarks" id="tab-benchmarks">Industry Multiples</button>
+        <button class="nav-tab" data-view="sources" id="tab-sources">Source Registry</button>
+      </nav>
+
+      <div class="sync-meta">
+        <span class="sync-label">Last Synced</span>
+        <span class="sync-time mono" id="last-synced">—</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <!-- Executive KPI Strip -->
+    <section class="kpi-strip" aria-label="Portfolio Summary Metrics">
+      <article class="kpi-card">
+        <span class="kpi-label">Active Deals Analyzed</span>
+        <span class="kpi-value mono" id="kpi-total">—</span>
+        <span class="kpi-sub" id="kpi-sources-summary">Loading live connectors…</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Top Recommended (64+)</span>
+        <span class="kpi-value mono accent-emerald" id="kpi-recommended">—</span>
+        <span class="kpi-sub" id="kpi-strong-buy">— strong buy (78+)</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">SBA 7(a) Bankable</span>
+        <span class="kpi-value mono" id="kpi-sba">—</span>
+        <span class="kpi-sub">DSCR ≥ 1.25× (10% down, 10% note)</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Median Earnings Multiple</span>
+        <span class="kpi-value mono" id="kpi-multiple">—</span>
+        <span class="kpi-sub" id="kpi-median-price">Median asking: —</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Verified Price Cuts</span>
+        <span class="kpi-value mono accent-amber" id="kpi-drops">—</span>
+        <span class="kpi-sub">Observed broker-direct drops</span>
+      </article>
+    </section>
+
+    <!-- VIEW 1: Deals Explorer -->
+    <section id="view-explorer" class="view-section active">
+      <div class="explorer-layout">
+        <!-- Buy-Box Filter Rail -->
+        <aside class="filter-rail" aria-label="Buy-Box Filters">
+          <div class="rail-header">
+            <h2>Buy-Box Criteria</h2>
+            <button type="button" class="btn-text" id="btn-reset-filters">Reset</button>
+          </div>
+
+          <div class="filter-group">
+            <label for="filter-search">Search keywords</label>
+            <input type="search" id="filter-search" placeholder="HVAC, SaaS, laundromat, TX…" />
+          </div>
+
+          <div class="filter-group">
+            <label>Asset Class</label>
+            <div class="chip-grid" id="asset-class-chips">
+              <button type="button" class="chip active" data-asset="all">All</button>
+              <button type="button" class="chip" data-asset="main_street">Main Street</button>
+              <button type="button" class="chip" data-asset="ecommerce">eCommerce</button>
+              <button type="button" class="chip" data-asset="amazon_fba">Amazon FBA</button>
+              <button type="button" class="chip" data-asset="saas">SaaS</button>
+              <button type="button" class="chip" data-asset="content_media">Content</button>
+              <button type="button" class="chip" data-asset="cre_business">Real Estate+</button>
+              <button type="button" class="chip" data-asset="route">Routes</button>
+              <button type="button" class="chip" data-asset="franchise_resale">Franchise</button>
+            </div>
+          </div>
+
+          <div class="filter-row-2">
+            <div class="filter-group">
+              <label for="filter-source">Source</label>
+              <select id="filter-source">
+                <option value="all">All Sources</option>
+                <option value="dealledger">DealLedger (US Brokers)</option>
+                <option value="empire_flippers">Empire Flippers</option>
+                <option value="trustmrr">TrustMRR</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="filter-state">Location / State</label>
+              <select id="filter-state">
+                <option value="all">All Locations</option>
+                <option value="REMOTE">Remote / Online</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="filter-group">
+            <label>Asking Price (USD)</label>
+            <div class="filter-row-2">
+              <input type="number" id="filter-min-price" placeholder="Min ($)" step="25000" min="0" />
+              <input type="number" id="filter-max-price" placeholder="Max ($)" step="50000" min="0" />
+            </div>
+          </div>
+
+          <div class="filter-row-2">
+            <div class="filter-group">
+              <label for="filter-min-cf">Min Annual SDE ($)</label>
+              <input type="number" id="filter-min-cf" placeholder="e.g. 100000" step="25000" min="0" />
+            </div>
+            <div class="filter-group">
+              <label for="filter-max-mult">Max Multiple (×)</label>
+              <input type="number" id="filter-max-mult" placeholder="e.g. 3.5" step="0.25" min="0" />
+            </div>
+          </div>
+
+          <div class="filter-group">
+            <label for="filter-min-dscr">Min SBA 7(a) DSCR: <strong class="mono" id="dscr-label">Any</strong></label>
+            <input type="range" id="filter-min-dscr" min="0" max="2.5" step="0.05" value="0" />
+          </div>
+
+          <div class="filter-toggles">
+            <label class="toggle-row">
+              <input type="checkbox" id="toggle-recommended" />
+              <span>Recommended only (Score ≥ 64)</span>
+            </label>
+            <label class="toggle-row">
+              <input type="checkbox" id="toggle-sba" />
+              <span>SBA 7(a) bankable (DSCR ≥ 1.25×)</span>
+            </label>
+            <label class="toggle-row">
+              <input type="checkbox" id="toggle-drops" />
+              <span>Verified price cuts only</span>
+            </label>
+            <label class="toggle-row">
+              <input type="checkbox" id="toggle-verified" />
+              <span>Audited / payment-verified only</span>
+            </label>
+          </div>
+
+          <div class="rail-footer">
+            <p class="rail-note">Scores blend valuation vs. 5-year BizBuySell industry multiples (25%), SBA 7(a) DSCR (25%), business quality (25%), market momentum (15%), transparency (10%), minus red-flag penalties.</p>
+          </div>
+        </aside>
+
+        <!-- Main Deal Feed -->
+        <div class="deal-feed-col">
+          <div class="feed-toolbar">
+            <div class="feed-count">
+              Showing <strong class="mono" id="visible-count">0</strong> of <span class="mono" id="filtered-count">0</span> matching deals
+            </div>
+            <div class="feed-controls">
+              <label for="sort-select" class="sr-only">Sort deals by</label>
+              <select id="sort-select">
+                <option value="score_desc">Sort: Recommendation Score</option>
+                <option value="mult_asc">Sort: Lowest Multiple</option>
+                <option value="dscr_desc">Sort: Highest SBA DSCR</option>
+                <option value="drop_desc">Sort: Largest Price Cut</option>
+                <option value="cf_desc">Sort: Highest Cash Flow</option>
+                <option value="price_asc">Sort: Price Low → High</option>
+                <option value="price_desc">Sort: Price High → Low</option>
+                <option value="age_asc">Sort: Newest Listed</option>
+              </select>
+              <button type="button" class="btn-secondary" id="btn-export-csv">Export CSV</button>
+            </div>
+          </div>
+
+          <div id="deal-list" class="deal-list" role="list">
+            <div class="loading-state">Loading live business listings…</div>
+          </div>
+
+          <div class="pagination-bar" id="pagination-bar">
+            <button type="button" class="btn-secondary" id="btn-load-more">Load More Deals</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: Verified Price Cuts -->
+    <section id="view-drops" class="view-section">
+      <div class="section-intro">
+        <h2>Verified Asking-Price Cuts</h2>
+        <p>Broker-direct listings where DealLedger observed two consecutive snapshots at a lower asking price—a direct signal of seller motivation and negotiation leverage.</p>
+      </div>
+      <div id="drops-list" class="deal-list"></div>
+    </section>
+
+    <!-- VIEW 3: Industry Valuation Benchmarks -->
+    <section id="view-benchmarks" class="view-section">
+      <div class="section-intro">
+        <h2>Small Business Valuation Multiples by Sector</h2>
+        <p>5-year trailing closed transaction benchmarks (BizBuySell Q3 2021 – Q2 2026) used by the DealDesk scoring engine, adjusted automatically for deal-size tier.</p>
+      </div>
+      <div class="table-card">
+        <table class="data-table" id="benchmarks-table">
+          <thead>
+            <tr>
+              <th>Industry Sector</th>
+              <th class="num">Avg. Earnings (SDE) Multiple</th>
+              <th class="num">Avg. Revenue Multiple</th>
+              <th class="num">Median Sale Price</th>
+              <th class="num">Active Deals in Feed</th>
+            </tr>
+          </thead>
+          <tbody id="benchmarks-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- VIEW 4: Source Registry -->
+    <section id="view-sources" class="view-section">
+      <div class="section-intro">
+        <h2>Researched Listing Source Registry</h2>
+        <p>Live P0 API connectors alongside all 73 mapped marketplaces, broker networks, vertical portals, and regional MLSes from our landscape research.</p>
+      </div>
+
+      <div class="connector-status-grid" id="connector-status-grid"></div>
+
+      <div class="sources-filter-bar">
+        <button type="button" class="chip active" data-tier="all">All Tiers</button>
+        <button type="button" class="chip" data-tier="P0">P0 · Open API / Live</button>
+        <button type="button" class="chip" data-tier="P1">P1 · Partner / High-Signal</button>
+        <button type="button" class="chip" data-tier="P2">P2 · Public Portals</button>
+        <button type="button" class="chip" data-tier="P3">P3 · Gated / Alert Import</button>
+        <button type="button" class="chip" data-tier="reference">Reference &amp; International</button>
+      </div>
+
+      <div class="table-card">
+        <table class="data-table" id="sources-table">
+          <thead>
+            <tr>
+              <th>Source</th>
+              <th>Tier</th>
+              <th>Category</th>
+              <th>Region</th>
+              <th>Access Method</th>
+              <th>Buyer Fee Model</th>
+              <th>Notes &amp; Overlap</th>
+            </tr>
+          </thead>
+          <tbody id="sources-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Interactive Underwriting & SBA 7(a) Modeler Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <aside id="deal-drawer" class="deal-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-badges" id="drawer-badges"></div>
+        <h2 id="drawer-title" class="drawer-title"></h2>
+        <p id="drawer-meta" class="drawer-meta"></p>
+      </div>
+      <button type="button" class="btn-close" id="btn-close-drawer" aria-label="Close underwriting panel">✕</button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="drawer-metrics-grid" id="drawer-metrics"></div>
+
+      <!-- Score Breakdown -->
+      <section class="drawer-section">
+        <h3>Recommendation Score Breakdown</h3>
+        <div class="score-bars" id="drawer-score-bars"></div>
+        <div class="signals-split">
+          <div>
+            <h4>Positive Thesis Signals</h4>
+            <ul id="drawer-highlights" class="signal-list positive"></ul>
+          </div>
+          <div>
+            <h4>Risks &amp; Diligence Flags</h4>
+            <ul id="drawer-flags" class="signal-list warning"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live SBA 7(a) Acquisition Modeler -->
+      <section class="drawer-section sba-modeler">
+        <div class="modeler-head">
+          <h3>Interactive SBA 7(a) Underwriting Modeler</h3>
+          <button type="button" class="btn-text" id="btn-offer-10off">Model 10% Below Asking</button>
+        </div>
+        <div class="modeler-inputs">
+          <label>
+            Offer Price ($)
+            <input type="number" id="calc-price" step="10000" min="0" />
+          </label>
+          <label>
+            Annual SDE / Cash Flow ($)
+            <input type="number" id="calc-cf" step="5000" min="0" />
+          </label>
+          <label>
+            Down Payment (%)
+            <input type="number" id="calc-down" value="10" min="0" max="100" step="5" />
+          </label>
+          <label>
+            Seller Note (%)
+            <input type="number" id="calc-seller" value="10" min="0" max="50" step="5" />
+          </label>
+          <label>
+            SBA Interest Rate (%)
+            <input type="number" id="calc-rate" value="10.25" min="4" max="18" step="0.25" />
+          </label>
+          <label>
+            Replacement Mgr Salary ($)
+            <input type="number" id="calc-salary" value="0" min="0" step="10000" />
+          </label>
+        </div>
+        <div class="modeler-outputs" id="calc-outputs"></div>
+      </section>
+
+      <!-- Narrative & Details -->
+      <section class="drawer-section" id="drawer-narrative-section">
+        <h3>Business Overview</h3>
+        <p id="drawer-summary" class="drawer-summary"></p>
+        <div id="drawer-opps-risks" class="signals-split"></div>
+      </section>
+
+      <!-- Source Provenance & Lowest-Fee Link -->
+      <section class="drawer-section">
+        <h3>Discovery Sources &amp; Links</h3>
+        <div id="drawer-sources" class="source-links"></div>
+      </section>
+    </div>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>
